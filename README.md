@@ -273,13 +273,13 @@ novo test tests/arith_tests.nv               #  8 tests: moving a date, and the 
 novo test tests/format_tests.nv              # 10 tests: both formatters, both ways
 novo test tests/gregorian_vectors_tests.nv   #  9 tests: the calendar against published values
 novo test tests/span_edges_tests.nv          #  5 tests: the ends of a TimeDelta
-novo test tests/arith_edges_tests.nv         #  6 tests: the counts that are refused
+novo test tests/arith_edges_tests.nv         #  7 tests: the counts that are refused
 novo test tests/iso8601_vectors_tests.nv     #  8 tests: every accepted and refused string
 novo test tests/strftime_vectors_tests.nv    #  7 tests: every directive, both ways
 novo test tests/error_reporting_tests.nv     #  2 tests: what a refusal says and where
 ```
 
-Seventy tests over ten files.
+Seventy-one tests over ten files.
 
 ```bash
 bash tests/coverage_union.sh         # 751 of 751 lines of src/ — 100.00%
@@ -297,6 +297,20 @@ That script compiles `tests/alloc_probe.nv` with optimisation off,
 reads the emitted LLVM, and fails if any of the 41 functions named in
 it contains a call to `novo_alloc`. Rule 16 above says which functions
 are not on that list and why.
+
+```bash
+novo build --target=nrf52-qemu tests/embedded_probe.nv   # the integer half, as firmware
+```
+
+Every function carries a `@tier`.  The integer half of `civil`, `span`
+and `arith` — the day-number conversions, the weekday and month
+arithmetic, the leap-year rule, month lengths, the comparisons, the
+span constructors and accessors, and `arith.days_between`,
+`months_between`, `start_of_month` and `end_of_month` — is
+`@tier(embedded)`, and the probe links it for a Cortex-M.  Everything
+that answers a `Result` with a payload, a tuple or a string, and all of
+`iso8601`, `strfmt` and `scan`, is `@tier(app)`: a device program that
+calls one is refused at its own call, not inside this package.
 
 The reference implementation is Rust's `chrono`, minus everything that
 touches a machine: `NaiveDate`, `NaiveTime`, `NaiveDateTime`,

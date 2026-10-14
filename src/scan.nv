@@ -18,14 +18,17 @@ use calerror.{ CalError }
 //
 // One reader for the whole package, so a scan past the end is an
 // ordinary comparison rather than an unwrap at every call site.
+@tier(app)
 fn at(s: Str, i: Int) -> Int
     str.byte_at_or(s, i, -1)
 
 // Whether a byte is an ASCII digit.
+@tier(app)
 fn is_digit(b: Int) -> Bool
-    b >= 48 and b <= 57
+    b >= '0' and b <= '9'
 
 // The offset of the first byte at or after `i` that is not a digit.
+@tier(app)
 fn end_of_digits(s: Str, i: Int) -> Int
     var j = i
     for k in i..str.len(s)
@@ -35,6 +38,7 @@ fn end_of_digits(s: Str, i: Int) -> Int
     j
 
 // The decimal value of the digits in `s` over `[i, j)`.
+@tier(app)
 fn digits_value(s: Str, i: Int, j: Int) -> Int
     var n = 0
     for k in i..j
@@ -45,6 +49,7 @@ fn digits_value(s: Str, i: Int, j: Int) -> Int
 //
 // The end of the input is `Truncated` and anything else is
 // `BadFormat`, which is the distinction the error type exists to make.
+@tier(app)
 fn need(s: Str, i: Int, why: Str) -> CalError
     if i >= str.len(s)
         Truncated(str.len(s))
@@ -52,6 +57,7 @@ fn need(s: Str, i: Int, why: Str) -> CalError
         BadFormat(i, why)
 
 // Exactly `n` digits at `i`, as a number.
+@tier(app)
 fn fixed(s: Str, i: Int, n: Int, why: Str) -> Result<Int, CalError>
     if i + n > str.len(s)
         return Err(Truncated(str.len(s)))
@@ -60,6 +66,7 @@ fn fixed(s: Str, i: Int, n: Int, why: Str) -> Result<Int, CalError>
     Ok(digits_value(s, i, i + n))
 
 // A non-negative number as two digits.
+@tier(app)
 fn pad2(n: Int) -> Str
     if n < 10
         "0${n}"
@@ -67,6 +74,7 @@ fn pad2(n: Int) -> Str
         "${n}"
 
 // `n` written with at least `width` digits, zero-padded on the left.
+@tier(app)
 fn pad_digits(n: Int, width: Int) -> Str
     str.pad_left("${n}", width, "0")
 
@@ -75,6 +83,7 @@ fn pad_digits(n: Int, width: Int) -> Str
 //
 // The bounded form a format directive wants: `%d` reads two digits and
 // stops, even when the input has a third.
+@tier(app)
 fn bounded(s: Str, i: Int, low: Int, high: Int, why: Str) -> Result<(Int, Int), CalError>
     let e = end_of_digits(s, i)
     let stop = if e - i > high
@@ -89,8 +98,9 @@ fn bounded(s: Str, i: Int, low: Int, high: Int, why: Str) -> Result<(Int, Int), 
 // after it.
 //
 // The shape a year takes when its width is not fixed.
+@tier(app)
 fn signed_run(s: Str, i: Int, why: Str) -> Result<(Int, Int), CalError>
-    let neg = at(s, i) == 45   // a leading '-'
+    let neg = at(s, i) == '-'   // a leading '-'
     let start = if neg
         i + 1
     else
@@ -102,6 +112,7 @@ fn signed_run(s: Str, i: Int, why: Str) -> Result<(Int, Int), CalError>
         Ok((n, stop))
 
 // Whether `word` is written at `i` in `s`.
+@tier(app)
 fn matches_at(s: Str, i: Int, word: Str) -> Bool
     if i + str.len(word) > str.len(s)
         false

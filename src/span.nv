@@ -56,7 +56,8 @@ struct TimeDelta
 // fn main() [io]
 //     println("${span.nanoseconds(1500000000).secs}")     // 1
 // ```
-pub fn nanoseconds(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn nanoseconds(n: Int) -> TimeDelta
     let s = n / 1000000000
     let r = n % 1000000000
     if r < 0
@@ -72,7 +73,8 @@ pub fn nanoseconds(n: Int) -> TimeDelta
 // fn main() [io]
 //     println("${span.milliseconds(1500).secs}")          // 1
 // ```
-pub fn milliseconds(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn milliseconds(n: Int) -> TimeDelta
     let s = n / 1000
     let r = n % 1000
     if r < 0
@@ -88,7 +90,8 @@ pub fn milliseconds(n: Int) -> TimeDelta
 // fn main() [io]
 //     println("${span.seconds(90).secs}")                 // 90
 // ```
-pub fn seconds(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn seconds(n: Int) -> TimeDelta
     TimeDelta { secs: n, nanos: 0 }
 
 // A length in minutes.
@@ -99,7 +102,8 @@ pub fn seconds(n: Int) -> TimeDelta
 // fn main() [io]
 //     println("${span.as_seconds(span.minutes(90))}")     // 5400
 // ```
-pub fn minutes(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn minutes(n: Int) -> TimeDelta
     TimeDelta { secs: n * 60, nanos: 0 }
 
 // A length in hours.
@@ -110,7 +114,8 @@ pub fn minutes(n: Int) -> TimeDelta
 // fn main() [io]
 //     println("${span.as_seconds(span.hours(1))}")        // 3600
 // ```
-pub fn hours(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn hours(n: Int) -> TimeDelta
     TimeDelta { secs: n * 3600, nanos: 0 }
 
 // A length in days, where a day is exactly 86,400 seconds.
@@ -122,13 +127,19 @@ pub fn hours(n: Int) -> TimeDelta
 // "the same clock time tomorrow" wants `arith.add_days`, which moves
 // the date and leaves the time alone.
 //
+// The product is not checked: past 106_751_991_167_300 days either way
+// the seconds do not fit an `Int` and the multiplication traps.
+// `arith.between`, which takes its day count from two dates, refuses
+// that range with `Overflow` before it calls this.
+//
 // ```novo
 // use span
 //
 // fn main() [io]
 //     println("${span.as_seconds(span.days(1))}")         // 86400
 // ```
-pub fn days(n: Int) -> TimeDelta
+pub @tier(embedded)
+fn days(n: Int) -> TimeDelta
     TimeDelta { secs: n * 86400, nanos: 0 }
 
 // Whole seconds, truncated toward negative infinity.
@@ -145,7 +156,8 @@ pub fn days(n: Int) -> TimeDelta
 // fn main() [io]
 //     println("${span.as_seconds(span.milliseconds(-1500))}")   // -2
 // ```
-pub fn as_seconds(d: TimeDelta) -> Int
+pub @tier(embedded)
+fn as_seconds(d: TimeDelta) -> Int
     d.secs
 
 // The nanosecond part, `0 ..= 999_999_999`.
@@ -160,7 +172,8 @@ pub fn as_seconds(d: TimeDelta) -> Int
 // fn main() [io]
 //     println("${span.subsec_nanos(span.milliseconds(-1500))}")  // 500000000
 // ```
-pub fn subsec_nanos(d: TimeDelta) -> Int
+pub @tier(embedded)
+fn subsec_nanos(d: TimeDelta) -> Int
     d.nanos
 
 // The sum.
@@ -178,7 +191,8 @@ pub fn subsec_nanos(d: TimeDelta) -> Int
 //         Ok(d)  => println("${span.as_seconds(d)}")      // 5400
 //         Err(_) => println("overflow")
 // ```
-pub fn add(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
+pub @tier(app)
+fn add(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
     let n = a.nanos + b.nanos
     let carry = if n >= 1000000000
         1
@@ -197,7 +211,8 @@ pub fn add(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
 //         Ok(d)  => println("${span.as_seconds(d)}")      // -1800
 //         Err(_) => println("overflow")
 // ```
-pub fn sub(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
+pub @tier(app)
+fn sub(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
     let n = a.nanos - b.nanos
     let borrow = if n < 0
         1
@@ -216,7 +231,8 @@ pub fn sub(a: TimeDelta, b: TimeDelta) -> Result<TimeDelta, CalError>
 //         Ok(d)  => println("${span.as_seconds(d)}")      // -3600
 //         Err(_) => println("overflow")
 // ```
-pub fn negate(d: TimeDelta) -> Result<TimeDelta, CalError>
+pub @tier(app)
+fn negate(d: TimeDelta) -> Result<TimeDelta, CalError>
     sub(TimeDelta { secs: 0, nanos: 0 }, d)
 
 // The magnitude: the same length, never negative.
@@ -229,7 +245,8 @@ pub fn negate(d: TimeDelta) -> Result<TimeDelta, CalError>
 //         Ok(d)  => println("${span.as_seconds(d)}")      // 1800
 //         Err(_) => println("overflow")
 // ```
-pub fn magnitude(d: TimeDelta) -> Result<TimeDelta, CalError>
+pub @tier(app)
+fn magnitude(d: TimeDelta) -> Result<TimeDelta, CalError>
     if is_negative(d)
         negate(d)
     else
@@ -243,7 +260,8 @@ pub fn magnitude(d: TimeDelta) -> Result<TimeDelta, CalError>
 // fn main() [io]
 //     println("${span.is_negative(span.seconds(-1))}")    // true
 // ```
-pub fn is_negative(d: TimeDelta) -> Bool
+pub @tier(embedded)
+fn is_negative(d: TimeDelta) -> Bool
     d.secs < 0
 
 // `-1`, `0` or `1` as `a` is shorter than, equal to, or longer than
@@ -255,7 +273,8 @@ pub fn is_negative(d: TimeDelta) -> Bool
 // fn main() [io]
 //     println("${span.compare(span.hours(-1), span.seconds(1))}")  // -1
 // ```
-pub fn compare(a: TimeDelta, b: TimeDelta) -> Int
+pub @tier(embedded)
+fn compare(a: TimeDelta, b: TimeDelta) -> Int
     let c = compare_int(a.secs, b.secs)
     if c != 0
         c
@@ -266,6 +285,7 @@ pub fn compare(a: TimeDelta, b: TimeDelta) -> Int
 //
 // The overflow cases below answer a `Result` rather than trapping, so
 // the bound has to be a value this module can compare against.
+@tier(embedded)
 fn int_max() -> Int
     9223372036854775807
 
@@ -275,10 +295,12 @@ fn int_max() -> Int
 // `int_max` and the lexer refuses a literal that large.  The minus in
 // front of a number is a prefix operator rather than part of the
 // number (SPEC § 13.5).
+@tier(embedded)
 fn int_min() -> Int
     -9223372036854775807 - 1
 
 // `a + b`, or `Overflow` when the sum leaves the range of an `Int`.
+@tier(app)
 fn add_secs(a: Int, b: Int) -> Result<Int, CalError>
     if b > 0 and a > int_max() - b
         return Err(Overflow("a TimeDelta of more seconds than an Int holds"))
@@ -287,6 +309,7 @@ fn add_secs(a: Int, b: Int) -> Result<Int, CalError>
     Ok(a + b)
 
 // `a - b`, or `Overflow` when the difference leaves the range.
+@tier(app)
 fn sub_secs(a: Int, b: Int) -> Result<Int, CalError>
     if b < 0 and a > int_max() + b
         return Err(Overflow("a TimeDelta of more seconds than an Int holds"))
@@ -295,6 +318,7 @@ fn sub_secs(a: Int, b: Int) -> Result<Int, CalError>
     Ok(a - b)
 
 // `-1`, `0` or `1` as `a` is below, equal to, or above `b`.
+@tier(embedded)
 fn compare_int(a: Int, b: Int) -> Int
     if a < b
         -1

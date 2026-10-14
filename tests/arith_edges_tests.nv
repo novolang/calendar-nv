@@ -176,3 +176,35 @@ fn test_the_month_boundaries_across_the_calendar() [io]
     let lengths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     for m in 1..=12
         test.assert(arith.end_of_month(day(2024, m, 1)).day == lengths[m - 1])
+
+@test
+fn test_a_difference_too_long_for_a_time_delta_is_refused() [io]
+    // A `TimeDelta` holds whole seconds in an `Int`, so the longest
+    // difference is 106_751_991_167_300 days: `9223372036854775807 /
+    // 86400`, truncated.  `civil.date` bounds no year, so two dates
+    // farther apart than that are a value a caller can hold.
+    let origin = civil.datetime(civil.date_from_epoch_day(0), civil.midnight())
+
+    test.case("the longest difference a TimeDelta holds is answered")
+    let edge = civil.datetime(civil.date_from_epoch_day(106751991167300), civil.midnight())
+    match arith.between(origin, edge)
+        Ok(x)  => test.assert(span.as_seconds(x) == 9223372036854720000)
+        Err(_) => test.fail("106_751_991_167_300 days fit in an Int of seconds")
+
+    test.case("one day more is Overflow, not a trap")
+    let past = civil.datetime(civil.date_from_epoch_day(106751991167301), civil.midnight())
+    match arith.between(origin, past)
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("one day past the bound")
+
+    test.case("and so is the same difference read backwards")
+    let before = civil.datetime(civil.date_from_epoch_day(0 - 106751991167301), civil.midnight())
+    match arith.between(origin, before)
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("one day past the bound, backwards")
+
+    test.case("two dates a caller built with civil.date, far apart")
+    let far = civil.datetime(civil.date(1000000000000000, 1, 1)!, civil.midnight())
+    match arith.between(at_noon(2026, 1, 1), far)
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("a quadrillion years is not a TimeDelta")

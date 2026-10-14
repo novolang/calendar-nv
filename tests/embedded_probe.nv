@@ -1,0 +1,64 @@
+// embedded_probe.nv — the half of calendar-nv that runs on a
+// microcontroller, built as firmware for `--target=nrf52-qemu`.
+//
+// This is not a test; it is a device claim, checked by building it.
+// What it proves is that the integer half of the package — the epoch-day
+// conversions, the weekday and month arithmetic, the leap-year rule,
+// the comparisons, and the fixed-width spans — links on a Cortex-M with
+// no allocator.
+//
+// WHAT IS NOT HERE, AND WHY
+//
+// Every function that answers a `Result` with a payload (`civil.date`,
+// `span.add`, `arith.add_days`, …), a tuple (`civil.iso_week`) or a
+// string (`calerror.message`, the whole of `iso8601`, `strfmt` and
+// `scan`).  Those are `@tier(app)`: a payload-carrying `Result` and a
+// built string are heap cells at the embedded tier.  A device that
+// receives a date builds it with `civil.date_from_epoch_day` from a
+// day count it has checked itself.
+
+use civil
+use span
+use arith
+
+fn say(label: Str, good: Bool) [hw]
+    hal.uart.write(label)
+    if good
+        hal.uart.write(": ok\n")
+    else
+        hal.uart.write(": BAD\n")
+
+fn main() [hw]
+    // 2000-03-01 is day 11017 after the Unix epoch, and a Wednesday.
+    let d = civil.date_from_epoch_day(11017)
+    var good = civil.epoch_day(d) == 11017
+    good = good and civil.month_number(civil.month_of(d)) == 3
+    good = good and civil.weekday_number(civil.weekday(d)) == 3
+    good = good and civil.day_of_year(d) == 61
+    say("epoch day", good)
+
+    good = civil.is_leap_year(2000) and not civil.is_leap_year(1900)
+    good = good and civil.days_in_month(2024, 2) == 29
+    good = good and civil.days_in_month(2023, 2) == 28
+    say("calendar rules", good)
+
+    // 2000-04-01, thirty-one days and one month later.
+    let e = civil.date_from_epoch_day(11048)
+    good = civil.compare_date(d, e) < 0 and arith.days_between(d, e) == 31
+    good = good and arith.months_between(d, e) == 1
+    good = good and civil.epoch_day(arith.start_of_month(e)) == 11048
+    good = good and civil.day_of_year(arith.end_of_month(d)) == 91
+    let dt = civil.datetime(d, civil.midnight())
+    good = good and civil.nano_of_day(dt.time) == 0
+    good = good and civil.compare_datetime(dt, civil.datetime(e, civil.midnight())) < 0
+    say("comparisons", good)
+
+    let h = span.hours(25)
+    good = span.as_seconds(h) == 90000 and span.subsec_nanos(h) == 0
+    good = good and span.compare(span.minutes(1), span.seconds(60)) == 0
+    good = good and span.as_seconds(span.days(2)) == 172800
+    good = good and span.subsec_nanos(span.milliseconds(1500)) == 500000000
+    good = good and not span.is_negative(span.nanoseconds(1))
+    say("spans", good)
+
+    hal.uart.write("calendar-nv: the integer half on a device\n")

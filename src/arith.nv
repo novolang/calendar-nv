@@ -44,7 +44,8 @@ use span
 //         Ok(d)  => println("${d.month}-${d.day}")        // 3-2
 //         Err(_) => println("overflow")
 // ```
-pub fn add_days(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
+pub @tier(app)
+fn add_days(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
     if n < -day_span() or n > day_span()
         return Err(Overflow("a count of days beyond the range of years"))
     in_range(civil.date_from_epoch_day(civil.epoch_day(d) + n))
@@ -64,7 +65,8 @@ pub fn add_days(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
 //         Ok(d)  => println("${d.month}-${d.day}")        // 2-28
 //         Err(_) => println("overflow")
 // ```
-pub fn add_months(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
+pub @tier(app)
+fn add_months(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
     if n < -12 * day_span() / 30 or n > 12 * day_span() / 30
         return Err(Overflow("a count of months beyond the range of years"))
     let total = d.year * 12 + d.month - 1 + n
@@ -92,7 +94,8 @@ pub fn add_months(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
 //         Ok(d)  => println("${d.month}-${d.day}")        // 2-28
 //         Err(_) => println("overflow")
 // ```
-pub fn add_years(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
+pub @tier(app)
+fn add_years(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
     if n < -day_span() / 300 or n > day_span() / 300
         return Err(Overflow("a count of years beyond the range of years"))
     add_months(d, n * 12)
@@ -117,7 +120,8 @@ pub fn add_years(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
 //         Ok(x)  => println("${x.date.day} ${x.time.hour}")   // 16 0
 //         Err(_) => println("overflow")
 // ```
-pub fn add_delta(dt: CivilDateTime, d: TimeDelta) -> Result<CivilDateTime, CalError>
+pub @tier(app)
+fn add_delta(dt: CivilDateTime, d: TimeDelta) -> Result<CivilDateTime, CalError>
     let moved = span.as_seconds(d)
     if moved < -second_span() or moved > second_span()
         return Err(Overflow("a length of time beyond the range of years"))
@@ -145,7 +149,8 @@ pub fn add_delta(dt: CivilDateTime, d: TimeDelta) -> Result<CivilDateTime, CalEr
 //     let b = civil.date(2026, 3, 1)!
 //     println("${arith.days_between(a, b)}")      // 59
 // ```
-pub fn days_between(a: CivilDate, b: CivilDate) -> Int
+pub @tier(embedded)
+fn days_between(a: CivilDate, b: CivilDate) -> Int
     civil.epoch_day(b) - civil.epoch_day(a)
 
 // Whole months from `a` to `b`, truncated toward zero.
@@ -166,7 +171,8 @@ pub fn days_between(a: CivilDate, b: CivilDate) -> Int
 //     let b = civil.date(2026, 2, 28)!
 //     println("${arith.months_between(a, b)}")    // 0
 // ```
-pub fn months_between(a: CivilDate, b: CivilDate) -> Int
+pub @tier(embedded)
+fn months_between(a: CivilDate, b: CivilDate) -> Int
     let months = (b.year - a.year) * 12 + b.month - a.month
     if months > 0 and b.day < a.day
         months - 1
@@ -194,8 +200,13 @@ pub fn months_between(a: CivilDate, b: CivilDate) -> Int
 //         Ok(x)  => println("${span.as_seconds(x)}")      // 30600
 //         Err(_) => println("overflow")
 // ```
-pub fn between(a: CivilDateTime, b: CivilDateTime) -> Result<TimeDelta, CalError>
+pub @tier(app)
+fn between(a: CivilDateTime, b: CivilDateTime) -> Result<TimeDelta, CalError>
     let days = civil.epoch_day(b.date) - civil.epoch_day(a.date)
+    // `span.days` multiplies by 86_400 without a check, so a difference
+    // whose seconds do not fit an `Int` is refused before it gets there.
+    if days > delta_days() or days < 0 - delta_days()
+        return Err(Overflow("a TimeDelta of more seconds than an Int holds"))
     let nanos = civil.nano_of_day(b.time) - civil.nano_of_day(a.time)
     span.add(span.days(days), span.nanoseconds(nanos))
 
@@ -208,7 +219,8 @@ pub fn between(a: CivilDateTime, b: CivilDateTime) -> Result<TimeDelta, CalError
 // fn main() [io]
 //     println("${arith.start_of_month(civil.date(2026, 3, 15)!).day}")   // 1
 // ```
-pub fn start_of_month(d: CivilDate) -> CivilDate
+pub @tier(embedded)
+fn start_of_month(d: CivilDate) -> CivilDate
     CivilDate { year: d.year, month: d.month, day: 1 }
 
 // The last day of this date's month: the 28th, 29th, 30th or 31st.
@@ -223,7 +235,8 @@ pub fn start_of_month(d: CivilDate) -> CivilDate
 // fn main() [io]
 //     println("${arith.end_of_month(civil.date(2024, 2, 1)!).day}")      // 29
 // ```
-pub fn end_of_month(d: CivilDate) -> CivilDate
+pub @tier(embedded)
+fn end_of_month(d: CivilDate) -> CivilDate
     CivilDate { year: d.year, month: d.month,
                 day: civil.days_in_month(d.year, d.month) }
 
@@ -233,17 +246,26 @@ pub fn end_of_month(d: CivilDate) -> CivilDate
 // starts from, so it is refused before the addition rather than after.
 // The addition itself would trap on integer overflow, and a trap is not
 // the `Overflow` a caller asked to be told about.
+@tier(embedded)
 fn day_span() -> Int
     400000000000
 
 // The same bound in seconds, for the one operation that moves a
 // date-time rather than a date.
+@tier(embedded)
 fn second_span() -> Int
     day_span() * 86400
+
+// The most whole days a `TimeDelta` holds: the largest `Int` divided
+// by the 86_400 seconds of a day, truncated.
+@tier(embedded)
+fn delta_days() -> Int
+    106751991167300
 
 // Division rounded toward negative infinity, for a positive divisor.
 // It is the same rule `civil` applies, and it is private because it is
 // arithmetic rather than part of what the package offers.
+@tier(embedded)
 fn floor_div(a: Int, b: Int) -> Int
     let q = a / b
     if a < 0 and q * b != a
@@ -255,6 +277,7 @@ fn floor_div(a: Int, b: Int) -> Int
 //
 // Every operation in this module ends here, so the range is stated
 // once and the message is the same wherever a caller ran out of years.
+@tier(app)
 fn in_range(d: CivilDate) -> Result<CivilDate, CalError>
     if d.year < -999999999 or d.year > 999999999
         return Err(Overflow("a year outside -999_999_999 ..= 999_999_999"))

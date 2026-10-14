@@ -5,6 +5,29 @@ All notable changes to calendar-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## Unreleased — 2026-10-13
+
+### Changed
+
+- Internal: ladders rewritten as `match` with character literals, and errors are propagated with `!`. No public signature changed.
+
+### Fixed
+
+- **A device build that uses calendar-nv no longer fails inside it.**
+  Every function carries a `@tier`.  The integer half of `civil`, `span`
+  and `arith` is `@tier(embedded)`; every function that answers a
+  `Result` with a payload, a tuple or a string, and all of `iso8601`,
+  `strfmt` and `scan`, is `@tier(app)`.  Before, no function declared a
+  tier, so a `--target=` build checked all of them at `embedded` and
+  refused fifteen in `civil` and `calerror` that the program never
+  called.  `tests/embedded_probe.nv` is the device claim: it builds for
+  `--target=nrf52-qemu` and prints four `ok` lines under QEMU.
+- **`arith.between` answers `Overflow` for a difference too long for a
+  `TimeDelta`**, more than 106_751_991_167_300 days either way, instead
+  of trapping on the multiplication in `span.days`.  `civil.date` bounds
+  no year, so two dates that far apart are values a caller can hold.
+  `span.days` documents that its product is not checked.
+
 ## 0.2.1 — 2026-09-28
 
 The package builds beside a program, or another package, that declares

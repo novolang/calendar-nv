@@ -90,6 +90,7 @@ pub enum CalError
 // `Result<T, CalError>` requires it (SPEC § 3.4).
 impl Error for CalError
     // One sentence per variant, quoting whatever the variant carries.
+    @tier(app)
     fn message(self) -> Str
         match self
             DayOutOfRange(y, m, d)          => "no day ${d} in month ${m} of ${y}"
@@ -118,7 +119,8 @@ impl Error for CalError
 //     println("${calerror.offset_of(Truncated(7))}")        // 7
 //     println("${calerror.offset_of(MonthOutOfRange(13))}")  // -1
 // ```
-pub fn offset_of(e: CalError) -> Int
+pub @tier(embedded)
+fn offset_of(e: CalError) -> Int
     match e
         BadFormat(at, _)        => at
         Truncated(at)           => at

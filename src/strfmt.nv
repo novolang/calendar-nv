@@ -66,13 +66,14 @@ use scan
 //         Ok(s)  => println(s)     // Sunday, 15 March 2026 at 09:30 AM
 //         Err(_) => println("bad format")
 // ```
-pub fn format(dt: CivilDateTime, fmt: Str) -> Result<Str, CalError>
+pub @tier(app)
+fn format(dt: CivilDateTime, fmt: Str) -> Result<Str, CalError>
     var out = ""
     var skip = false
     for i in 0..str.len(fmt)
         if skip
             skip = false
-        elif scan.at(fmt, i) != 37   // not a '%'
+        elif scan.at(fmt, i) != '%'   // not a '%'
             out = "${out}${str.from_byte(scan.at(fmt, i))}"
         elif i + 1 >= str.len(fmt)
             return Err(BadFormat(i, "a directive after the '%'"))
@@ -104,7 +105,8 @@ pub fn format(dt: CivilDateTime, fmt: Str) -> Result<Str, CalError>
 //         Ok(dt) => println("${dt.date.year}")            // 2026
 //         Err(_) => println("did not match")
 // ```
-pub fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
+pub @tier(app)
+fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
     check_format(fmt)!
     var year = 0
     var month = 1
@@ -122,101 +124,102 @@ pub fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
     for i in 0..str.len(fmt)
         if skip
             skip = false
-        elif scan.at(fmt, i) != 37   // not a '%'
+        elif scan.at(fmt, i) != '%'   // not a '%'
             if scan.at(s, pos) != scan.at(fmt, i)
                 return Err(scan.need(s, pos, "the literal the format has here"))
             pos = pos + 1
         else
             let code = scan.at(fmt, i + 1)
             skip = true
-            if code == 89 or code == 71   // 'Y' or 'G'
-                let (v, p) = scan.signed_run(s, pos, "a year")!
-                year = v
-                pos = p
-            elif code == 121   // 'y'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit year")!
-                year = within_the_nearest_century(v)
-                pos = p
-            elif code == 109   // 'm'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit month")!
-                month = v
-                pos = p
-            elif code == 100   // 'd'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit day")!
-                day = v
-                pos = p
-            elif code == 101   // 'e'
-                let start = if scan.at(s, pos) == 32
-                    pos + 1
-                else
-                    pos
-                let (v, p) = scan.bounded(s, start, 1, 2, "a day of the month")!
-                day = v
-                pos = p
-            elif code == 106   // 'j'
-                let (v, p) = scan.bounded(s, pos, 3, 3, "a three-digit day of the year")!
-                ordinal = v
-                pos = p
-            elif code == 86   // 'V'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit ISO week")!
-                week = v
-                pos = p
-            elif code == 72   // 'H'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
-                hour = v
-                pos = p
-            elif code == 73   // 'I'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
-                hour = v
-                pos = p
-            elif code == 77   // 'M'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit minute")!
-                minute = v
-                pos = p
-            elif code == 83   // 'S'
-                let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit second")!
-                second = v
-                pos = p
-            elif code == 102   // 'f'
-                let (v, p) = scan.bounded(s, pos, 9, 9, "nine digits of nanoseconds")!
-                nano = v
-                pos = p
-            elif code == 117   // 'u'
-                let (v, p) = scan.bounded(s, pos, 1, 1, "an ISO weekday digit")!
-                weekday = v
-                pos = p
-            elif code == 112 or code == 80   // 'p' or 'P'
-                let (v, p) = read_half_of_the_day(s, pos, code == 112)!
-                half = v
-                pos = p
-            elif code == 65 or code == 97   // 'A' or 'a'
-                let (v, p) = read_weekday(s, pos, code == 97)!
-                weekday = v
-                pos = p
-            elif code == 66 or code == 98   // 'B' or 'b'
-                let (v, p) = read_month(s, pos, code == 98)!
-                month = v
-                pos = p
-            elif code == 70   // 'F'
-                let (y2, p1) = scan.signed_run(s, pos, "a year")!
-                let (m2, p2) = after_dash(s, p1, "a two-digit month")!
-                let (d2, p3) = after_dash(s, p2, "a two-digit day")!
-                year = y2
-                month = m2
-                day = d2
-                pos = p3
-            elif code == 84   // 'T'
-                let (h2, p1) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
-                let (mi2, p2) = after_colon(s, p1, "a two-digit minute")!
-                let (s2, p3) = after_colon(s, p2, "a two-digit second")!
-                hour = h2
-                minute = mi2
-                second = s2
-                pos = p3
-            else
-                if scan.at(s, pos) != 37   // '%'
-                    return Err(scan.need(s, pos, "a '%'"))
-                pos = pos + 1
+            match code
+                89 | 71  =>
+                    let (v, p) = scan.signed_run(s, pos, "a year")!
+                    year = v
+                    pos = p
+                121      =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit year")!
+                    year = within_the_nearest_century(v)
+                    pos = p
+                109      =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit month")!
+                    month = v
+                    pos = p
+                100      =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit day")!
+                    day = v
+                    pos = p
+                101      =>
+                    let start = if scan.at(s, pos) == ' '
+                        pos + 1
+                    else
+                        pos
+                    let (v, p) = scan.bounded(s, start, 1, 2, "a day of the month")!
+                    day = v
+                    pos = p
+                106      =>
+                    let (v, p) = scan.bounded(s, pos, 3, 3, "a three-digit day of the year")!
+                    ordinal = v
+                    pos = p
+                86       =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit ISO week")!
+                    week = v
+                    pos = p
+                72       =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
+                    hour = v
+                    pos = p
+                73       =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
+                    hour = v
+                    pos = p
+                77       =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit minute")!
+                    minute = v
+                    pos = p
+                83       =>
+                    let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit second")!
+                    second = v
+                    pos = p
+                102      =>
+                    let (v, p) = scan.bounded(s, pos, 9, 9, "nine digits of nanoseconds")!
+                    nano = v
+                    pos = p
+                117      =>
+                    let (v, p) = scan.bounded(s, pos, 1, 1, "an ISO weekday digit")!
+                    weekday = v
+                    pos = p
+                112 | 80 =>
+                    let (v, p) = read_half_of_the_day(s, pos, code == 'p')!
+                    half = v
+                    pos = p
+                65 | 97  =>
+                    let (v, p) = read_weekday(s, pos, code == 'a')!
+                    weekday = v
+                    pos = p
+                66 | 98  =>
+                    let (v, p) = read_month(s, pos, code == 'b')!
+                    month = v
+                    pos = p
+                70       =>
+                    let (y2, p1) = scan.signed_run(s, pos, "a year")!
+                    let (m2, p2) = after_dash(s, p1, "a two-digit month")!
+                    let (d2, p3) = after_dash(s, p2, "a two-digit day")!
+                    year = y2
+                    month = m2
+                    day = d2
+                    pos = p3
+                84       =>
+                    let (h2, p1) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
+                    let (mi2, p2) = after_colon(s, p1, "a two-digit minute")!
+                    let (s2, p3) = after_colon(s, p2, "a two-digit second")!
+                    hour = h2
+                    minute = mi2
+                    second = s2
+                    pos = p3
+                _        =>
+                    if scan.at(s, pos) != '%'   // '%'
+                        return Err(scan.need(s, pos, "a '%'"))
+                    pos = pos + 1
     if pos != str.len(s)
         return Err(TrailingText(pos))
     let d = read_date(year, month, day, ordinal, week, weekday)!
@@ -237,7 +240,8 @@ pub fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
 // fn main() [io]
 //     println("${list.len(strfmt.directives())}")
 // ```
-pub fn directives() -> [Str]
+pub @tier(app)
+fn directives() -> [Str]
     ["%Y",
         "%y",
         "%m",
@@ -268,66 +272,46 @@ pub fn directives() -> [Str]
 // This chain is the table at the top of the module, and `directives` is
 // the same table as a list.  A test asserts that every entry of the
 // list formats through this function, which keeps the two in step.
+@tier(app)
 fn directive(dt: CivilDateTime, code: Int) -> ?Str
     let d = dt.date
     let t = dt.time
-    if code == 89   // 'Y'
-        Some(year_text(d.year))
-    elif code == 121   // 'y'
-        Some(scan.pad2(within_century(d.year)))
-    elif code == 109   // 'm'
-        Some(scan.pad2(d.month))
-    elif code == 100   // 'd'
-        Some(scan.pad2(d.day))
-    elif code == 101   // 'e'
-        Some(str.pad_left("${d.day}", 2, " "))
-    elif code == 106   // 'j'
-        Some(str.pad_left("${civil.day_of_year(d)}", 3, "0"))
-    elif code == 72   // 'H'
-        Some(scan.pad2(t.hour))
-    elif code == 73   // 'I'
-        Some(scan.pad2(on_a_twelve_hour_clock(t.hour)))
-    elif code == 77   // 'M'
-        Some(scan.pad2(t.minute))
-    elif code == 83   // 'S'
-        Some(scan.pad2(t.second))
-    elif code == 102   // 'f'
-        Some(str.pad_left("${t.nano}", 9, "0"))
-    elif code == 112   // 'p'
-        Some(half_of_the_day(t.hour, true))
-    elif code == 80   // 'P'
-        Some(half_of_the_day(t.hour, false))
-    elif code == 65   // 'A'
-        Some(weekday_word(civil.weekday_number(civil.weekday(d)), false))
-    elif code == 97   // 'a'
-        Some(weekday_word(civil.weekday_number(civil.weekday(d)), true))
-    elif code == 66   // 'B'
-        Some(month_word(d.month, false))
-    elif code == 98   // 'b'
-        Some(month_word(d.month, true))
-    elif code == 117   // 'u'
-        Some("${civil.weekday_number(civil.weekday(d))}")
-    elif code == 71   // 'G'
-        Some(year_text(iso_year_of(d)))
-    elif code == 86   // 'V'
-        Some(scan.pad2(iso_week_of(d)))
-    elif code == 70   // 'F'
-        Some("${year_text(d.year)}-${scan.pad2(d.month)}-${scan.pad2(d.day)}")
-    elif code == 84   // 'T'
-        Some("${scan.pad2(t.hour)}:${scan.pad2(t.minute)}:${scan.pad2(t.second)}")
-    elif code == 37   // '%'
-        Some("%")
-    else
-        None
+    match code
+        89  => Some(year_text(d.year))
+        121 => Some(scan.pad2(within_century(d.year)))
+        109 => Some(scan.pad2(d.month))
+        100 => Some(scan.pad2(d.day))
+        101 => Some(str.pad_left("${d.day}", 2, " "))
+        106 => Some(str.pad_left("${civil.day_of_year(d)}", 3, "0"))
+        72  => Some(scan.pad2(t.hour))
+        73  => Some(scan.pad2(on_a_twelve_hour_clock(t.hour)))
+        77  => Some(scan.pad2(t.minute))
+        83  => Some(scan.pad2(t.second))
+        102 => Some(str.pad_left("${t.nano}", 9, "0"))
+        112 => Some(half_of_the_day(t.hour, true))
+        80  => Some(half_of_the_day(t.hour, false))
+        65  => Some(weekday_word(civil.weekday_number(civil.weekday(d)), false))
+        97  => Some(weekday_word(civil.weekday_number(civil.weekday(d)), true))
+        66  => Some(month_word(d.month, false))
+        98  => Some(month_word(d.month, true))
+        117 => Some("${civil.weekday_number(civil.weekday(d))}")
+        71  => Some(year_text(iso_year_of(d)))
+        86  => Some(scan.pad2(iso_week_of(d)))
+        70  => Some("${year_text(d.year)}-${scan.pad2(d.month)}-${scan.pad2(d.day)}")
+        84  => Some("${scan.pad2(t.hour)}:${scan.pad2(t.minute)}:${scan.pad2(t.second)}")
+        37  => Some("%")
+        _   => None
 
 // Whether a byte is a directive this module implements.
 //
 // Read off `directives`, so the list and the check cannot disagree.
+@tier(app)
 fn is_directive(code: Int) -> Bool
     list.contains(directives(), "%${str.from_byte(code)}")
 
 // The year with at least four digits and a `-` when it is negative —
 // the spelling `iso8601.format_date` writes.
+@tier(app)
 fn year_text(y: Int) -> Str
     if y < 0
         "-${year_text(-y)}"
@@ -335,6 +319,7 @@ fn year_text(y: Int) -> Str
         str.pad_left("${y}", 4, "0")
 
 // The year within its century, `0 ..= 99`, for a year of either sign.
+@tier(app)
 fn within_century(y: Int) -> Int
     let r = y % 100
     if r < 0
@@ -343,36 +328,36 @@ fn within_century(y: Int) -> Int
         r
 
 // The hour a twelve-hour clock shows: midnight and noon are both 12.
+@tier(app)
 fn on_a_twelve_hour_clock(hour: Int) -> Int
-    if hour == 0
-        12
-    elif hour > 12
-        hour - 12
-    else
-        hour
+    match hour
+        0              => 12
+        _ if hour > 12 => hour - 12
+        _              => hour
 
 // `AM` or `PM`, in capitals or not.
+@tier(app)
 fn half_of_the_day(hour: Int, capitals: Bool) -> Str
-    if hour < 12 and capitals
-        "AM"
-    elif hour < 12
-        "am"
-    elif capitals
-        "PM"
-    else
-        "pm"
+    match (hour < 12, capitals)
+        (true, true)   => "AM"
+        (true, false)  => "am"
+        (false, true)  => "PM"
+        (false, false) => "pm"
 
 // The ISO 8601 week-numbering year of a date.
+@tier(app)
 fn iso_year_of(d: CivilDate) -> Int
     let (y, _) = civil.iso_week(d)
     y
 
 // The ISO 8601 week number of a date.
+@tier(app)
 fn iso_week_of(d: CivilDate) -> Int
     let (_, w) = civil.iso_week(d)
     w
 
 // A weekday name in the one locale, whole or in three letters.
+@tier(app)
 fn weekday_word(n: Int, short: Bool) -> Str
     let name = match civil.weekday_of(n)
         Mon => "Monday"
@@ -388,6 +373,7 @@ fn weekday_word(n: Int, short: Bool) -> Str
         name
 
 // A month name in the one locale, whole or in three letters.
+@tier(app)
 fn month_word(m: Int, short: Bool) -> Str
     let name = match m
         1  => "January"
@@ -413,21 +399,16 @@ fn month_word(m: Int, short: Bool) -> Str
 //
 // `0` for a directive that contributes nothing a date can be built
 // from — the weekday, every field of the time, and the literal `%`.
+@tier(app)
 fn contribution(code: Int) -> Int
-    if code == 89 or code == 121 or code == 71   // 'Y', 'y' or 'G'
-        1
-    elif code == 109 or code == 66 or code == 98   // 'm', 'B' or 'b'
-        2
-    elif code == 100 or code == 101   // 'd' or 'e'
-        4
-    elif code == 106   // 'j'
-        8
-    elif code == 86   // 'V'
-        16
-    elif code == 70   // 'F'
-        7
-    else
-        0
+    match code
+        89 | 121 | 71 => 1
+        109 | 66 | 98 => 2
+        100 | 101     => 4
+        106           => 8
+        86            => 16
+        70            => 7
+        _             => 0
 
 // Whether a format string names enough to build a date, and whether
 // every directive in it is one this module implements.
@@ -435,13 +416,14 @@ fn contribution(code: Int) -> Int
 // Checked before the input is read, because a format that names no day
 // is the caller's mistake rather than their data's, and the offset a
 // later refusal carries is an offset into the input.
+@tier(app)
 fn check_format(fmt: Str) -> Result<Int, CalError>
     var provides = 0
     var skip = false
     for i in 0..str.len(fmt)
         if skip
             skip = false
-        elif scan.at(fmt, i) == 37   // '%'
+        elif scan.at(fmt, i) == '%'   // '%'
             if i + 1 >= str.len(fmt)
                 return Err(BadFormat(i, "a directive after the '%'"))
             let code = scan.at(fmt, i + 1)
@@ -456,18 +438,21 @@ fn check_format(fmt: Str) -> Result<Int, CalError>
     Err(BadFormat(0, "a directive naming the day, with the month or as a day of the year"))
 
 // A `-` and then two digits.
+@tier(app)
 fn after_dash(s: Str, pos: Int, why: Str) -> Result<(Int, Int), CalError>
-    if scan.at(s, pos) != 45   // '-'
+    if scan.at(s, pos) != '-'   // '-'
         return Err(scan.need(s, pos, "a '-'"))
     scan.bounded(s, pos + 1, 2, 2, why)
 
 // A `:` and then two digits.
+@tier(app)
 fn after_colon(s: Str, pos: Int, why: Str) -> Result<(Int, Int), CalError>
-    if scan.at(s, pos) != 58   // ':'
+    if scan.at(s, pos) != ':'   // ':'
         return Err(scan.need(s, pos, "a ':'"))
     scan.bounded(s, pos + 1, 2, 2, why)
 
 // The name at `pos` and the ISO number of the weekday it names.
+@tier(app)
 fn read_weekday(s: Str, pos: Int, short: Bool) -> Result<(Int, Int), CalError>
     var found = 0
     var stop = pos
@@ -481,6 +466,7 @@ fn read_weekday(s: Str, pos: Int, short: Bool) -> Result<(Int, Int), CalError>
     Ok((found, stop))
 
 // The name at `pos` and the number of the month it names.
+@tier(app)
 fn read_month(s: Str, pos: Int, short: Bool) -> Result<(Int, Int), CalError>
     var found = 0
     var stop = pos
@@ -495,6 +481,7 @@ fn read_month(s: Str, pos: Int, short: Bool) -> Result<(Int, Int), CalError>
 
 // `AM` or `PM` at `pos`, as `1` or `2`, in the case the directive asks
 // for.
+@tier(app)
 fn read_half_of_the_day(s: Str, pos: Int, capitals: Bool) -> Result<(Int, Int), CalError>
     if scan.matches_at(s, pos, half_of_the_day(0, capitals))
         return Ok((1, pos + 2))
@@ -507,6 +494,7 @@ fn read_half_of_the_day(s: Str, pos: Int, capitals: Bool) -> Result<(Int, Int), 
 // An ISO week takes precedence over a day of the year, which takes
 // precedence over the month and the day.  That is the order of how much
 // a format had to say to produce each one.
+@tier(app)
 fn read_date(year: Int, month: Int, day: Int, ordinal: Int, week: Int,
              weekday: Int) -> Result<CivilDate, CalError>
     if week != 0
@@ -521,19 +509,19 @@ fn read_date(year: Int, month: Int, day: Int, ordinal: Int, week: Int,
 
 // The hour on a twenty-four hour clock, once `%p` has said which half
 // of the day a `%I` reading belongs to.
+@tier(app)
 fn read_hour(hour: Int, half: Int) -> Int
-    if half == 2 and hour < 12
-        hour + 12
-    elif half == 1 and hour == 12
-        0
-    else
-        hour
+    match half
+        2 if hour < 12  => hour + 12
+        1 if hour == 12 => 0
+        _               => hour
 
 // The year a two-digit `%y` names, under the POSIX rule: `69 ..= 99`
 // is the twentieth century and `00 ..= 68` the twenty-first.
 //
 // It is a rule rather than a guess, and it is the reason to avoid `%y`
 // in anything that has to still be right in 2069.
+@tier(app)
 fn within_the_nearest_century(v: Int) -> Int
     if v < 69
         2000 + v
