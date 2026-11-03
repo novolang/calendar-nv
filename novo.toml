@@ -1,6 +1,6 @@
 [package]
 name        = "calendar-nv"
-version     = "0.2.1"
+version     = "0.3.0"
 description = "Civil dates, times and durations with no clock in them: proleptic Gregorian construction that validates, day and month arithmetic with the end-of-month rule written down, ISO 8601 and RFC 3339 in both directions, ISO week numbers, and a strftime-shaped formatter over a named subset."
 license     = "Apache-2.0"
 
@@ -28,7 +28,7 @@ maintainers = ["novo-lang"]
 # Unicode code point.  A format string holding any character above
 # U+007F, such as `"%d. Marz"` with an umlaut in it, would then come
 # back with a replacement character where each of its bytes was.
-novo        = ">= 0.12.0"
+novo        = ">= 0.23.0"
 
 # A library: no `main`, so `novo pkg build` type-checks and
 # effect-checks every module under `src/` and writes no binary.

@@ -5,7 +5,7 @@ All notable changes to calendar-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
-## Unreleased — 2026-10-13
+## 0.3.0 — 2026-11-03
 
 ### Changed
 
@@ -27,6 +27,8 @@ with the pre-1.0 rule that a breaking change bumps the MINOR number.
   of trapping on the multiplication in `span.days`.  `civil.date` bounds
   no year, so two dates that far apart are values a caller can hold.
   `span.days` documents that its product is not checked.
+
+This release requires novo 0.23.0 or later.
 
 ## 0.2.1 — 2026-09-28
 
