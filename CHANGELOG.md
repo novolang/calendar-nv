@@ -5,6 +5,14 @@ All notable changes to calendar-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.3.1 — 2026-11-29
+
+### Changed
+
+- Internal: the day and month arithmetic calls `int.floor_div` in place of the private `floor_div` of `arith` and `civil`, and the scanner calls `ascii.is_digit` in place of its own `is_digit`. No public signature and no answer changed; the device probe image is 1,472 bytes smaller.
+
+This release requires novo 0.26.3 or later.
+
 ## 0.3.0 — 2026-11-03
 
 ### Changed

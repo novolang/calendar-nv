@@ -22,17 +22,12 @@ use calerror.{ CalError }
 fn at(s: Str, i: Int) -> Int
     str.byte_at_or(s, i, -1)
 
-// Whether a byte is an ASCII digit.
-@tier(app)
-fn is_digit(b: Int) -> Bool
-    b >= '0' and b <= '9'
-
 // The offset of the first byte at or after `i` that is not a digit.
 @tier(app)
 fn end_of_digits(s: Str, i: Int) -> Int
     var j = i
     for k in i..str.len(s)
-        if not is_digit(at(s, k))
+        if not ascii.is_digit(at(s, k))
             break
         j = k + 1
     j

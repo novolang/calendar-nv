@@ -70,7 +70,7 @@ fn add_months(d: CivilDate, n: Int) -> Result<CivilDate, CalError>
     if n < -12 * day_span() / 30 or n > 12 * day_span() / 30
         return Err(Overflow("a count of months beyond the range of years"))
     let total = d.year * 12 + d.month - 1 + n
-    let y = floor_div(total, 12)
+    let y = int.floor_div(total, 12)
     let m = total - y * 12 + 1
     let last = civil.days_in_month(y, m)
     let day = if d.day > last
@@ -129,7 +129,7 @@ fn add_delta(dt: CivilDateTime, d: TimeDelta) -> Result<CivilDateTime, CalError>
     // upwards and never borrows.
     let nanos = civil.nano_of_day(dt.time) + span.subsec_nanos(d)
     let secs = civil.epoch_day(dt.date) * 86400 + moved + nanos / 1000000000
-    let day = floor_div(secs, 86400)
+    let day = int.floor_div(secs, 86400)
     let sod = secs - day * 86400
     let t = civil.time_of(sod / 3600, sod / 60 % 60, sod % 60, nanos % 1000000000)!
     Ok(civil.datetime(in_range(civil.date_from_epoch_day(day))!, t))
@@ -261,17 +261,6 @@ fn second_span() -> Int
 @tier(embedded)
 fn delta_days() -> Int
     106751991167300
-
-// Division rounded toward negative infinity, for a positive divisor.
-// It is the same rule `civil` applies, and it is private because it is
-// arithmetic rather than part of what the package offers.
-@tier(embedded)
-fn floor_div(a: Int, b: Int) -> Int
-    let q = a / b
-    if a < 0 and q * b != a
-        q - 1
-    else
-        q
 
 // The date, or `Overflow` naming the range it left.
 //

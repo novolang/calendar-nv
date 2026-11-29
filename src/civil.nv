@@ -210,7 +210,7 @@ pub @tier(embedded)
 fn date_from_epoch_day(days: Int) -> CivilDate
     // `civil_from_days`, with the era shifted so day 0 is 1970-01-01.
     let z = days + 719468
-    let era = floor_div(z, 146097)
+    let era = int.floor_div(z, 146097)
     let doe = z - era * 146097
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
@@ -243,7 +243,7 @@ fn epoch_day(d: CivilDate) -> Int
         d.year - 1
     else
         d.year
-    let era = floor_div(y, 400)
+    let era = int.floor_div(y, 400)
     let yoe = y - era * 400
     let mp = if d.month > 2
         d.month - 3
@@ -565,19 +565,6 @@ fn compare_datetime(a: CivilDateTime, b: CivilDateTime) -> Int
         c
     else
         compare_int(nano_of_day(a.time), nano_of_day(b.time))
-
-// Division rounded toward negative infinity, for a positive divisor.
-//
-// `/` truncates toward zero (SPEC § 13.4), which is the wrong rounding
-// for a calendar.  The day before the epoch has to be day -1 rather
-// than day 0.  Every call site here divides by a positive constant.
-@tier(embedded)
-fn floor_div(a: Int, b: Int) -> Int
-    let q = a / b
-    if a < 0 and q * b != a
-        q - 1
-    else
-        q
 
 // How many days the year has: 365, or 366 when it is a leap year.
 @tier(embedded)
