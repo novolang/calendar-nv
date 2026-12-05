@@ -5,6 +5,33 @@ All notable changes to calendar-nv are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.3.2 — 2026-12-05
+
+### Fixed
+
+- **Every number a parser reads is read with a bound, and a number
+  that does not fit is an error value.**  A year is at most
+  `999_999_999` either way, the range the arithmetic of `arith` keeps,
+  and a longer one is `Overflow` in `parse_date`, `parse_datetime`,
+  `parse_rfc3339` and the year directives of `strfmt.parse`.  A number
+  of a duration that does not fit an `Int`, and its product with its
+  unit, are `Overflow` in `parse_duration`.  Leading zeros do not count
+  against a bound.
+- **A weekday that does not exist is refused.**  A week date's weekday
+  digit outside `1` to `7`, and a `%u` outside the same range, are
+  `BadFormat`; a `%I` outside `01` to `12` is `BadFormat`.
+
+### Added
+
+- `docs/security.md`: where text enters the package, the limit of each
+  field, and the assessment of 2026-12-05.
+- `tests/hostile_tests.nv` and `tests/mutation_tests.nv`: every numeric
+  field at and past its limit, and 6000 changed strings through every
+  parser.
+
+No public signature changed.  This release requires novo 0.26.3 or
+later.
+
 ## 0.3.1 — 2026-11-29
 
 ### Changed

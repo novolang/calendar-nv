@@ -35,6 +35,8 @@
 // promised and cannot be.  `09:30`, `09:30:00` and `09:30:00.000` are
 // one value with three spellings, and output picks one.
 
+use std.math
+
 use arith
 use calerror.{ CalError }
 use civil
@@ -313,7 +315,8 @@ fn scan_date(s: Str, i: Int) -> Result<(CivilDate, Int), CalError>
     let de = scan.end_of_digits(s, ds)
     if de - ds < 4
         return Err(scan.need(s, ds, "a year of at least four digits"))
-    let magnitude = scan.digits_value(s, ds, de)
+    let Some(magnitude) = scan.number_at_most(s, ds, de, scan.year_most()) else
+        return Err(scan.year_out_of_range())
     let year = if neg
         -magnitude
     else
@@ -347,7 +350,7 @@ fn scan_week_date(s: Str, year: Int, i: Int) -> Result<(CivilDate, Int), CalErro
     if scan.at(s, i + 2) != '-'   // '-'
         return Err(scan.need(s, i + 2, "a '-' after the week"))
     let n = scan.fixed(s, i + 3, 1, "a weekday digit 1-7")!
-    if n < 1
+    if n < 1 or n > 7
         return Err(BadFormat(i + 3, "a weekday digit 1-7"))
     let d = civil.from_iso_week(year, week, civil.weekday_of(n))!
     Ok((d, i + 4))
@@ -415,7 +418,8 @@ fn scan_components(s: Str, i: Int, in_time: Bool, acc: TimeDelta,
     let ne = scan.end_of_digits(s, i)
     if ne == i
         return Err(BadFormat(i, "a number before a duration designator"))
-    let whole = scan.digits_value(s, i, ne)
+    let Some(whole) = scan.number_at_most(s, i, ne, math.max_int()) else
+        return Err(too_long())
     var nanos = 0
     var j = ne
     if scan.at(s, ne) == '.'   // '.'
@@ -435,8 +439,16 @@ fn scan_components(s: Str, i: Int, in_time: Bool, acc: TimeDelta,
         return Err(bad_designator(s, j, unit, in_time))
     if nanos != 0 and unit != 'S'   // 'S'
         return Err(BadFormat(ne + 1, "a fraction only on the seconds"))
-    let part = TimeDelta { secs: whole * scale, nanos: nanos }
+    let Some(secs) = math.checked_mul(whole, scale) else
+        return Err(too_long())
+    let part = TimeDelta { secs: secs, nanos: nanos }
     scan_components(s, j + 1, in_time, span.add(acc, part)!, seen + 1)
+
+// The refusal for a duration whose length in seconds does not fit an
+// `Int`: the words `span.add` uses for the same limit.
+@tier(app)
+fn too_long() -> CalError
+    Overflow("a TimeDelta of more seconds than an Int holds")
 
 // How many seconds one unit of a designator is, or `0` when the letter
 // is not a designator this subset accepts where it stands.

@@ -33,12 +33,44 @@ fn end_of_digits(s: Str, i: Int) -> Int
     j
 
 // The decimal value of the digits in `s` over `[i, j)`.
+//
+// For a run whose width the caller has already fixed at ten digits or
+// fewer, which no `Int` can fail to hold.  A run whose width the input
+// decides goes through `number_at_most` instead.
 @tier(app)
 fn digits_value(s: Str, i: Int, j: Int) -> Int
     var n = 0
     for k in i..j
         n = n * 10 + at(s, k) - 48
     n
+
+// The decimal value of the digits in `s` over `[i, j)`, or `None` when
+// it is larger than `most`.
+//
+// The comparison comes before each multiplication, so the value never
+// leaves the range of an `Int` however many digits the input holds, and
+// leading zeros cost nothing.  The caller has checked that the range
+// holds only digits.
+@tier(app)
+fn number_at_most(s: Str, i: Int, j: Int, most: Int) -> ?Int
+    var n = 0
+    for k in i..j
+        let digit = at(s, k) - 48
+        if n > (most - digit) / 10
+            return None
+        n = n * 10 + digit
+    Some(n)
+
+// The largest year this package represents, and the negative of the
+// smallest.  `arith` refuses a result outside the same range.
+@tier(embedded)
+fn year_most() -> Int
+    999999999
+
+// The refusal for a year outside the range this package represents.
+@tier(app)
+fn year_out_of_range() -> CalError
+    Overflow("a year outside -999_999_999 ..= 999_999_999")
 
 // The refusal for a byte that is not what the grammar wanted.
 //
@@ -101,6 +133,8 @@ fn signed_run(s: Str, i: Int, why: Str) -> Result<(Int, Int), CalError>
     else
         i
     let (n, stop) = bounded(s, start, 1, 10, why)!
+    if n > year_most()
+        return Err(year_out_of_range())
     if neg
         Ok((-n, stop))
     else

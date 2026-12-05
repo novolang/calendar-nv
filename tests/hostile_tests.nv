@@ -1,0 +1,293 @@
+// hostile_tests.nv — every number the parsers read, at and past its
+// limit, with a sign where none belongs, missing, and cut short.
+//
+// Run it from the package directory.
+//
+//     novo test tests/hostile_tests.nv
+//
+// What the tests require is an answer for each string: `Ok` with the
+// value it names, or `Err` with the reason.  A number that does not fit
+// the range this package represents is `Overflow`.  A date or a time
+// that does not exist is the range variant that names it.  The strings
+// are built by `run` below rather than written out, so a run of forty
+// digits is visibly forty digits.
+
+use std.test
+use std.str
+use calerror
+use iso8601
+use strfmt
+use span
+
+// `n` copies of the digit `d`.
+fn run(d: Str, n: Int) -> Str
+    str.repeat(d, n)
+
+// Whether a parse of a date answered `Overflow`.
+fn date_overflows(text: Str) -> Bool
+    match iso8601.parse_date(text)
+        Err(Overflow(_)) => true
+        _                => false
+
+// Whether a parse of a duration answered `Overflow`.
+fn duration_overflows(text: Str) -> Bool
+    match iso8601.parse_duration(text)
+        Err(Overflow(_)) => true
+        _                => false
+
+// Whether a parse of a duration answered `BadFormat` or `Truncated`.
+fn duration_malformed(text: Str) -> Bool
+    match iso8601.parse_duration(text)
+        Err(BadFormat(_, _)) => true
+        Err(Truncated(_))    => true
+        _                    => false
+
+// The seconds of a duration that is expected to parse, or -1.
+fn duration_seconds(text: Str) -> Int
+    match iso8601.parse_duration(text)
+        Ok(d)  => span.as_seconds(d)
+        Err(_) => -1
+
+// Whether a date parses at all.
+fn date_ok(text: Str) -> Bool
+    match iso8601.parse_date(text)
+        Ok(_)  => true
+        Err(_) => false
+
+// Whether a time of day parses at all.
+fn time_ok(text: Str) -> Bool
+    match iso8601.parse_time(text)
+        Ok(_)  => true
+        Err(_) => false
+
+// Whether a date-time parses at all.
+fn datetime_ok(text: Str) -> Bool
+    match iso8601.parse_datetime(text)
+        Ok(_)  => true
+        Err(_) => false
+
+// Whether an RFC 3339 timestamp parses at all.
+fn rfc3339_ok(text: Str) -> Bool
+    match iso8601.parse_rfc3339(text)
+        Ok(_)  => true
+        Err(_) => false
+
+// Whether `text` parses under the format `fmt`.
+fn format_ok(text: Str, fmt: Str) -> Bool
+    match strfmt.parse(text, fmt)
+        Ok(_)  => true
+        Err(_) => false
+
+@test
+fn test_a_year_is_read_inside_the_range_the_package_represents() [io]
+    test.case("nine digits is the largest year, either sign")
+    match iso8601.parse_date("999999999-12-31")
+        Ok(d)  => test.assert(d.year == 999999999)
+        Err(_) => test.fail("a nine-digit year is in range")
+    match iso8601.parse_date("-999999999-01-01")
+        Ok(d)  => test.assert(d.year == -999999999)
+        Err(_) => test.fail("a nine-digit negative year is in range")
+
+    test.case("ten digits and more are Overflow, however many")
+    test.assert(date_overflows("1000000000-01-01"))
+    test.assert(date_overflows("-1000000000-01-01"))
+    for n in [10, 18, 19, 20, 40, 400]
+        test.assert(date_overflows("${run("9", n)}-01-01"))
+        test.assert(date_overflows("-${run("9", n)}-01-01"))
+        test.assert(date_overflows("${run("9", n)}-074"))
+        test.assert(date_overflows("${run("9", n)}-W01-1"))
+
+    test.case("leading zeros do not count against the range")
+    match iso8601.parse_date("${run("0", 40)}2026-03-15")
+        Ok(d)  => test.assert(d.year == 2026)
+        Err(_) => test.fail("zeros in front of a year are the same year")
+
+    test.case("a sign where none belongs, and a year cut short")
+    test.assert(not date_ok("+2026-03-15"))
+    test.assert(not date_ok("--2026-03-15"))
+    test.assert(not date_ok("202-03-15"))
+    test.assert(not date_ok("-"))
+    test.assert(not date_ok(""))
+
+    test.case("the same range in a date-time and a timestamp")
+    match iso8601.parse_datetime("${run("9", 20)}-01-01T00:00:00")
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("a twenty-digit year is Overflow")
+    match iso8601.parse_rfc3339("${run("9", 20)}-01-01T00:00:00Z")
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("a twenty-digit year is Overflow")
+
+@test
+fn test_a_month_a_day_and_a_week_have_their_widths_and_ranges() [io]
+    test.case("a month or a day of the year with a long run of digits")
+    for n in [4, 19, 20, 40]
+        test.assert(not date_ok("2026-${run("9", n)}-01"))
+        test.assert(not date_ok("2026-03-${run("9", n)}"))
+        test.assert(not date_ok("2026-W${run("9", n)}-1"))
+
+    test.case("a month or a day that does not exist")
+    match iso8601.parse_date("2026-13-01")
+        Err(MonthOutOfRange(m)) => test.assert(m == 13)
+        _                       => test.fail("there is no month 13")
+    match iso8601.parse_date("2026-00-01")
+        Err(MonthOutOfRange(m)) => test.assert(m == 0)
+        _                       => test.fail("there is no month 0")
+    match iso8601.parse_date("2026-04-31")
+        Err(DayOutOfRange(_, m, d)) => test.assert(m == 4 and d == 31)
+        _                           => test.fail("April has thirty days")
+    match iso8601.parse_date("2023-02-29")
+        Err(DayOutOfRange(_, _, d)) => test.assert(d == 29)
+        _                           => test.fail("2023 was not a leap year")
+    match iso8601.parse_date("2026-03-00")
+        Err(DayOutOfRange(_, _, d)) => test.assert(d == 0)
+        _                           => test.fail("there is no day 0")
+    match iso8601.parse_date("2023-366")
+        Err(OrdinalOutOfRange(_, o)) => test.assert(o == 366)
+        _                            => test.fail("2023 had 365 days")
+    match iso8601.parse_date("2026-W54-1")
+        Err(WeekOutOfRange(_, w)) => test.assert(w == 54)
+        _                         => test.fail("no year has 54 weeks")
+    test.assert(not date_ok("2026-W10-8"))
+    test.assert(not date_ok("2026-W10-0"))
+
+    test.case("a field missing or cut short")
+    test.assert(not date_ok("2026--15"))
+    test.assert(not date_ok("2026-03-"))
+    test.assert(not date_ok("2026-03-1"))
+    test.assert(not date_ok("2026-W1-1"))
+    test.assert(not date_ok("2026-W10-"))
+    test.assert(not date_ok("2026-+3-15"))
+
+@test
+fn test_a_time_and_an_offset_are_read_inside_their_ranges() [io]
+    test.case("an hour, a minute and a second past their range")
+    test.assert(not time_ok("24:00:00"))
+    test.assert(not time_ok("23:60:00"))
+    test.assert(not time_ok("23:59:61"))
+    test.assert(not time_ok("23:59:60"))
+
+    test.case("a leap second is read in a date-time as the next minute")
+    match iso8601.parse_datetime("2016-12-31T23:59:60")
+        Ok(dt) =>
+            test.assert(dt.date.year == 2017 and dt.date.month == 1 and dt.date.day == 1)
+            test.assert(dt.time.hour == 0 and dt.time.minute == 0 and dt.time.second == 0)
+        Err(_) => test.fail("RFC 3339 permits :60")
+    test.assert(not datetime_ok("2016-12-31T23:59:61"))
+
+    test.case("a long run of digits in a clock field")
+    for n in [3, 19, 20, 40]
+        test.assert(not time_ok("${run("9", n)}:00:00"))
+        test.assert(not time_ok("00:${run("9", n)}:00"))
+        test.assert(not time_ok("00:00:${run("9", n)}"))
+
+    test.case("a fraction of a second has at most nine digits")
+    match iso8601.parse_time("00:00:00.999999999")
+        Ok(t)  => test.assert(t.nano == 999999999)
+        Err(_) => test.fail("nine fraction digits are read")
+    for n in [10, 19, 20, 400]
+        test.assert(not time_ok("00:00:00.${run("9", n)}"))
+    test.assert(not time_ok("00:00:00."))
+    test.assert(not time_ok("00:00:00.-5"))
+
+    test.case("an offset of a day or more, and an offset cut short")
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+25:00"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+24:00"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00-23:60"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+${run("9", 20)}:00"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+02:${run("9", 20)}"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+2:00"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00+02"))
+    test.assert(not rfc3339_ok("2026-03-15T09:30:00++02:00"))
+    match iso8601.parse_rfc3339("2026-03-15T09:30:00-23:59")
+        Ok((_, off)) => test.assert(off == -1439)
+        Err(_)       => test.fail("an offset of 23:59 is less than a day")
+
+@test
+fn test_every_number_of_a_duration_is_read_with_a_bound() [io]
+    test.case("the largest count of seconds an Int holds")
+    test.assert(duration_seconds("PT9223372036854775807S") == 9223372036854775807)
+    match iso8601.parse_duration("-PT9223372036854775807S")
+        Ok(d)  => test.assert(span.as_seconds(d) == -9223372036854775807)
+        Err(_) => test.fail("the negative of the largest count fits")
+
+    test.case("a number past an Int, for every designator")
+    for n in [19, 20, 40, 400]
+        let big = run("9", n)
+        test.assert(duration_overflows("P${big}D"))
+        test.assert(duration_overflows("P${big}W"))
+        test.assert(duration_overflows("PT${big}H"))
+        test.assert(duration_overflows("PT${big}M"))
+        test.assert(duration_overflows("PT${big}S"))
+        test.assert(duration_overflows("-P${big}D"))
+        test.assert(duration_overflows("PT${big}.5S"))
+    test.assert(duration_overflows("PT9223372036854775808S"))
+
+    test.case("a number that fits, times a unit that takes it past an Int")
+    test.assert(duration_overflows("P106751991167301D"))
+    test.assert(duration_overflows("P15250284452472W"))
+    test.assert(duration_overflows("PT2562047788015216H"))
+    test.assert(duration_overflows("PT153722867280912931M"))
+    test.assert(duration_seconds("P106751991167300D") == 106751991167300 * 86400)
+
+    test.case("components that fit one by one and not added up")
+    test.assert(duration_overflows("PT1H9223372036854775807S"))
+    test.assert(duration_overflows("P1DT9223372036854775807S"))
+
+    test.case("leading zeros do not count against the bound")
+    test.assert(duration_seconds("PT${run("0", 40)}5S") == 5)
+
+    test.case("a sign where none belongs, and a number missing or cut short")
+    test.assert(duration_malformed("P+1D"))
+    test.assert(duration_malformed("P-1D"))
+    test.assert(duration_malformed("PT-1S"))
+    test.assert(duration_malformed("+P1D"))
+    test.assert(duration_malformed("--P1D"))
+    test.assert(duration_malformed("PT"))
+    test.assert(duration_malformed("PT1"))
+    test.assert(duration_malformed("PT1."))
+    test.assert(duration_malformed("PTS"))
+    test.assert(duration_malformed("PT1.${run("9", 10)}S"))
+
+@test
+fn test_a_format_string_parse_reads_a_year_inside_the_range() [io]
+    test.case("a %Y of nine digits, and of ten")
+    match strfmt.parse("999999999-01-01", "%Y-%m-%d")
+        Ok(dt) => test.assert(dt.date.year == 999999999)
+        Err(_) => test.fail("a nine-digit year is in range")
+    match strfmt.parse("9999999999-01-01", "%Y-%m-%d")
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("a ten-digit year is Overflow")
+    match strfmt.parse("-9999999999-01-01", "%F")
+        Err(Overflow(_)) => test.assert(true)
+        _                => test.fail("a ten-digit year is Overflow")
+
+    test.case("a long run of digits stops at the directive's width")
+    for n in [11, 20, 40]
+        test.assert(not format_ok("${run("9", n)}-01-01", "%Y-%m-%d"))
+        test.assert(not format_ok("2026-${run("9", n)}-01", "%Y-%m-%d"))
+        test.assert(not format_ok("2026-01-01 ${run("9", n)}", "%Y-%m-%d %H"))
+        test.assert(not format_ok("2026-01-01 00:00:00.${run("9", n)}", "%Y-%m-%d %T.%f"))
+
+@test
+fn test_a_weekday_and_a_twelve_hour_clock_are_read_inside_their_ranges() [io]
+    test.case("a week date's weekday digit is 1 to 7")
+    for text in ["2026-W10-0", "2026-W10-8", "2026-W10-9"]
+        match iso8601.parse_date(text)
+            Err(BadFormat(at, _)) => test.assert(at == 9)
+            _                     => test.fail("a weekday digit is 1 to 7")
+    match iso8601.parse_date("2026-W10-7")
+        Ok(d)  => test.assert(d.month == 3 and d.day == 8)
+        Err(_) => test.fail("7 is Sunday")
+
+    test.case("a %u digit is 1 to 7")
+    for digit in ["0", "8", "9"]
+        match strfmt.parse("2026 10 ${digit}", "%G %V %u")
+            Err(BadFormat(at, _)) => test.assert(at == 8)
+            _                     => test.fail("a %u digit is 1 to 7")
+
+    test.case("a %I hour is 01 to 12")
+    for hour in ["00", "13", "99"]
+        test.assert(not format_ok("2026-03-15 ${hour} PM", "%F %I %p"))
+    match strfmt.parse("2026-03-15 12 AM", "%F %I %p")
+        Ok(dt) => test.assert(dt.time.hour == 0)
+        Err(_) => test.fail("12 AM is midnight")

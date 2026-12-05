@@ -170,6 +170,8 @@ fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
                     pos = p
                 73       =>
                     let (v, p) = scan.bounded(s, pos, 2, 2, "a two-digit hour")!
+                    if v < 1 or v > 12
+                        return Err(BadFormat(pos, "an hour 01-12 on a twelve-hour clock"))
                     hour = v
                     pos = p
                 77       =>
@@ -186,6 +188,8 @@ fn parse(s: Str, fmt: Str) -> Result<CivilDateTime, CalError>
                     pos = p
                 117      =>
                     let (v, p) = scan.bounded(s, pos, 1, 1, "an ISO weekday digit")!
+                    if v < 1 or v > 7
+                        return Err(BadFormat(pos, "an ISO weekday digit 1-7"))
                     weekday = v
                     pos = p
                 112 | 80 =>

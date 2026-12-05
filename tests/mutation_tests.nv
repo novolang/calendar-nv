@@ -1,0 +1,148 @@
+// mutation_tests.nv — each parser on valid strings changed at random,
+// from a fixed seed, so a run is the same run every time.
+//
+// Run it from the package directory.
+//
+//     novo test tests/mutation_tests.nv
+//
+// A change is one of: a byte replaced, a byte inserted, a byte removed,
+// a byte set to one the grammar gives a meaning (a sign, a separator, a
+// designator), a cut, a run of up to forty nines inserted, or a piece of
+// the string repeated.  Each string gets one to four of them and is then
+// handed to every parser that reads its kind.  What the test requires is
+// that every parse answers, `Ok` or `Err`: no panic and no parse that
+// runs on.  Every string stays under 512 bytes, and a parse holds
+// nothing but the value it builds, so a run under a time limit and an
+// address-space limit shows a parse that ran on or grew.
+
+use std.test
+use std.str
+use iso8601
+use strfmt
+
+// How many changed strings each sample is turned into.
+fn rounds() -> Int
+    400
+
+// The next value of a linear congruential generator, below 2^31.
+fn step(x: Int) -> Int
+    (x * 1103515245 + 12345) % 2147483648
+
+// A value below `n`, drawn from the state `x`.
+fn below(x: Int, n: Int) -> Int
+    if n <= 0
+        0
+    else
+        x / 65536 % n
+
+// Bytes that mean something to one parser or another.
+fn sharp() -> Str
+    "-+:.TtWZzPDHMSY 0912%"
+
+// `s` with the bytes over `[lo, hi)` and nothing else.
+fn cut(s: Str, lo: Int, hi: Int) -> Str
+    str.slice(s, lo, hi)
+
+// One random change to `s`, and the generator state after it.
+fn mutate(s: Str, seed: Int) -> (Str, Int)
+    var x = step(seed)
+    let op = below(x, 7)
+    x = step(x)
+    let n = str.len(s)
+    let at = below(x, n + 1)
+    x = step(x)
+    let r = below(x, 256)
+    let marks = sharp()
+    let mark = str.slice(marks, r % str.len(marks), r % str.len(marks) + 1)
+    let out = match op
+        0 if at < n  => cut(s, 0, at) + str.from_byte(r) + cut(s, at + 1, n)
+        1            => cut(s, 0, at) + str.from_byte(r) + cut(s, at, n)
+        2 if at < n  => cut(s, 0, at) + cut(s, at + 1, n)
+        3 if at < n  => cut(s, 0, at) + mark + cut(s, at + 1, n)
+        4            => cut(s, 0, at)
+        5            => cut(s, 0, at) + str.repeat("9", 1 + r % 40) + cut(s, at, n)
+        6 if n < 256 =>
+            let from = below(r * 65536, at + 1)
+            cut(s, 0, at) + cut(s, from, at) + cut(s, at, n)
+        _            => s
+    (out, x)
+
+// One to four changes to `s`.
+fn mutate_some(s: Str, seed: Int) -> (Str, Int)
+    var x = step(seed)
+    let times = 1 + below(x, 4)
+    var out = s
+    var k = 0
+    while k < times
+        let (t, y) = mutate(out, x)
+        out = t
+        x = y
+        k = k + 1
+    (out, x)
+
+// 1 for every parser below that answered, which is all of them unless
+// one stopped the program.
+fn parse_all(s: Str) -> Int
+    var answered = 0
+    match iso8601.parse_date(s)
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match iso8601.parse_time(s)
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match iso8601.parse_datetime(s)
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match iso8601.parse_rfc3339(s)
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match iso8601.parse_duration(s)
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match strfmt.parse(s, "%Y-%m-%dT%H:%M:%S")
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match strfmt.parse(s, "%G-W%V-%u %I %p")
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    match strfmt.parse(s, "%F %T.%f %j")
+        Ok(_)  =>
+            answered = answered + 1
+        Err(_) =>
+            answered = answered + 1
+    answered
+
+// Valid strings of every shape the parsers read.
+fn samples() -> [Str]
+    ["2026-03-15", "-0044-03-15", "12026-074", "2026-W11-7", "09:30:00.5",
+     "2026-03-15T09:30:00", "2016-12-31T23:59:60", "2026-03-15T09:30:00+02:00",
+     "2026-03-15t09:30:00.123456789Z", "P3DT4H30M", "-PT1.5S", "P2W",
+     "PT9223372036854775807S", "2026-W11-7 09 PM", "2026-03-15 09:30:00.000000001 074"]
+
+@test
+fn test_changed_strings_get_an_answer_from_every_parser() [io]
+    var seed = 20261205
+    var answered = 0
+    var tried = 0
+    for s in samples()
+        for _k in 0..rounds()
+            let (t, y) = mutate_some(s, seed)
+            seed = y
+            answered = answered + parse_all(t)
+            tried = tried + 8
+    test.assert(answered == tried)
+    test.assert(tried == 8 * rounds() * 15)

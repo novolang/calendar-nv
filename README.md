@@ -208,6 +208,16 @@ and clamp the day.
     `civil.compare_date` and every constructor in `span` answer a plain
     value and touch no heap. `tests/alloc_scan.sh` reads the emitted
     LLVM of those 41 functions and finds no call to the allocator.
+17. **A number in the text is read with a bound.**  A year is at most
+    `999_999_999` either way, the range the arithmetic keeps, and a
+    longer one is `Overflow`; leading zeros do not count.  A month, a
+    day, a week, an hour, a minute, a second and an offset have the
+    width the grammar gives them and the range the calendar gives
+    them.  A week date's weekday and `%u` are `1` to `7`, and `%I` is
+    `01` to `12`.  A duration whose number, or whose length in seconds,
+    does not fit an `Int` is `Overflow`.  No string makes a parser stop
+    the program; [`docs/security.md`](docs/security.md) lists every
+    limit.
 
 ## What is not included
 
@@ -277,16 +287,19 @@ novo test tests/arith_edges_tests.nv         #  7 tests: the counts that are ref
 novo test tests/iso8601_vectors_tests.nv     #  8 tests: every accepted and refused string
 novo test tests/strftime_vectors_tests.nv    #  7 tests: every directive, both ways
 novo test tests/error_reporting_tests.nv     #  2 tests: what a refusal says and where
+novo test tests/name_clash_tests.nv          #  1 test:  a program that names its variants the same way
+novo test tests/hostile_tests.nv             #  6 tests: every number at and past its limit
+novo test tests/mutation_tests.nv            #  1 test:  6000 changed strings through every parser
 ```
 
-Seventy-one tests over ten files.
+Seventy-nine tests over thirteen files.
 
 ```bash
-bash tests/coverage_union.sh         # 751 of 751 lines of src/ — 100.00%
+bash tests/coverage_union.sh         # 762 of 762 lines of src/ — 100.00%
 ```
 
 `novo test <file> --cov` measures one file at a time, so that script
-unions the ten runs: a line is uncovered overall exactly when every
+unions the thirteen runs: a line is uncovered overall exactly when every
 suite reports it uncovered. No line is excused.
 
 ```bash
